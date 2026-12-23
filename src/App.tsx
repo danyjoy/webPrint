@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Preview } from './components/Preview';
+import { PrefsDialog } from './components/PrefsDialog';
 import { PrinterBar } from './components/PrinterBar';
 import { SettingsPanel } from './components/SettingsPanel';
 import { parsePageRange, planPasses, type Pass } from './document/jobPlan';
@@ -8,6 +9,7 @@ import { loadFile, type SourceDocument, type SourcePage } from './document/sourc
 import { testPageSheet } from './document/testPage';
 import { errorMessage, isWebUsbSupported, UsbPrinter } from './printer/usb';
 import { FileOutput, printPass, type Output, type Progress } from './print/printJob';
+import { labelPagesPerSheet, loadPrefs, savePrefs, type AppPrefs } from './prefs';
 import { loadSettings, normalize, saveSettings, type PrintSettings } from './settings';
 
 type JobState =
@@ -38,7 +40,17 @@ export default function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const busy = job.phase === 'printing' || job.phase === 'flip';
 
+  const [prefs, setPrefs] = useState<AppPrefs>(loadPrefs);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+
   useEffect(() => saveSettings(settings), [settings]);
+  useEffect(() => savePrefs(prefs), [prefs]);
+
+  // Settings as used for printing: label mode picks pages per sheet by paper size.
+  const effective = useMemo(
+    () => (settings.labelMode ? { ...settings, pagesPerSheet: labelPagesPerSheet(prefs, settings.paperId) } : settings),
+    [settings, prefs],
+  );
 
   const update = useCallback((patch: Partial<PrintSettings>) => {
     setSettings((s) => normalize({ ...s, ...patch }));
@@ -132,17 +144,17 @@ export default function App() {
   }, [allPages, settings.pageRange]);
 
   const sheets = useMemo(
-    () => layoutSheets(pages, settings),
+    () => layoutSheets(pages, effective),
     // Only layout settings affect the sheets.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pages, settings.paperId, settings.orientation, settings.scaleMode, settings.customScale, settings.pagesPerSheet, settings.pageOrder, settings.pageBorders],
+    [pages, effective.paperId, effective.orientation, effective.scaleMode, effective.customScale, effective.pagesPerSheet, effective.pageOrder, effective.pageBorders],
   );
 
   useEffect(() => {
     if (sheetIndex > sheets.length - 1) setSheetIndex(Math.max(0, sheets.length - 1));
   }, [sheets.length, sheetIndex]);
 
-  const passes = useMemo(() => planPasses(sheets, settings), [sheets, settings]);
+  const passes = useMemo(() => planPasses(sheets, effective), [sheets, effective]);
   const sheetCount = passes.reduce((n, p) => n + p.sheets.length, 0);
   const jobName = docs.length === 1 ? docs[0].name : `${docs.length} files`;
 
@@ -209,7 +221,12 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <h1>DeskJet USB Print</h1>
+        <div className="title-row">
+          <h1>DeskJet USB Print</h1>
+          <button type="button" className="icon" onClick={() => setPrefsOpen(true)} aria-label="Settings" title="Settings">
+            ⚙
+          </button>
+        </div>
         <PrinterBar
           supported={supported}
           printer={printer}
@@ -285,10 +302,19 @@ export default function App() {
         {sheets.length > 0 && (
           <section className="workspace">
             <Preview sheets={sheets} paperId={settings.paperId} index={sheetIndex} onIndexChange={setSheetIndex} />
-            <SettingsPanel settings={settings} pageCount={allPages.length} rangeError={rangeError} onChange={update} />
+            <SettingsPanel
+              settings={settings}
+              pageCount={allPages.length}
+              rangeError={rangeError}
+              pagesPerSheet={effective.pagesPerSheet}
+              onChange={update}
+              onOpenPrefs={() => setPrefsOpen(true)}
+            />
           </section>
         )}
       </main>
+
+      <PrefsDialog open={prefsOpen} prefs={prefs} onChange={setPrefs} onClose={() => setPrefsOpen(false)} />
 
       {(sheets.length > 0 || job.phase !== 'idle') && (
         <footer className="action-bar">

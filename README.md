@@ -28,6 +28,7 @@ from HP's open-source HPLIP driver) and sends it with WebUSB.
 |---|---|
 | Pages | Page range (`1-3, 5, 8-`), copies, collate, reverse order, manual two-sided |
 | Layout | Orientation (auto/portrait/landscape), scale (fit, fill, actual size, custom %), 1/2/4/6/9/16 pages per sheet, page order, page borders |
+| Label mode | Pages per sheet follows the paper size (default A4 → 4, A5 → 2). Change the numbers under ⚙ Settings; they are saved on the device |
 | Paper and quality | Paper size (A4, Letter, Legal, A5, A6, B5, photo sizes, envelopes…), paper type, draft/normal/best quality, color/grayscale/black ink only |
 
 The shaded edges in the preview are where the printer cannot print: 3 mm at the
