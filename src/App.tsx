@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Preview } from './components/Preview';
 import { PrinterBar } from './components/PrinterBar';
 import { SettingsPanel } from './components/SettingsPanel';
-import { parsePageRange, planPasses } from './document/jobPlan';
+import { parsePageRange, planPasses, type Pass } from './document/jobPlan';
 import { layoutSheets } from './document/layout';
-import { loadFile, type SourceDocument } from './document/sources';
+import { loadFile, type SourceDocument, type SourcePage } from './document/sources';
+import { testPageSheet } from './document/testPage';
 import { errorMessage, isWebUsbSupported, UsbPrinter } from './printer/usb';
 import { FileOutput, printPass, type Output, type Progress } from './print/printJob';
 import { loadSettings, normalize, saveSettings, type PrintSettings } from './settings';
@@ -146,7 +147,7 @@ export default function App() {
   const jobName = docs.length === 1 ? docs[0].name : `${docs.length} files`;
 
   // ---- printing ----
-  const run = async (output: Output, toFile: boolean) => {
+  const run = async (output: Output, toFile: boolean, passes: Pass<SourcePage>[], jobName: string) => {
     const abort = new AbortController();
     abortRef.current = abort;
     try {
@@ -163,7 +164,8 @@ export default function App() {
         setJob({ phase: 'printing', label, progress: null });
         await printPass(passes[i], settings, jobName, output, (progress) => setJob({ phase: 'printing', label, progress }), abort.signal);
       }
-      setJob({ phase: 'done', message: toFile ? 'Printer file ready.' : `Sent ${sheetCount} sheet${sheetCount === 1 ? '' : 's'} to the printer.` });
+      const sent = passes.reduce((n, p) => n + p.sheets.length, 0);
+      setJob({ phase: 'done', message: toFile ? 'Printer file ready.' : `Sent ${sent} sheet${sent === 1 ? '' : 's'} to the printer.` });
       return true;
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') {
@@ -180,16 +182,19 @@ export default function App() {
     }
   };
 
-  const print = async () => {
+  const print = async (jobPasses = passes, name = jobName) => {
     if (!printer) return;
     const status = await printer.portStatus();
     if (status?.paperEmpty && !confirm('The printer reports it is out of paper. Load paper, then press OK to print anyway.')) return;
-    await run({ write: (d, signal) => printer.write(d, signal) }, false);
+    await run({ write: (d, signal) => printer.write(d, signal) }, false, jobPasses, name);
   };
+
+  const printTestPage = () =>
+    print([{ label: 'Printing test page', sheets: [testPageSheet(settings.paperId)] }], 'Margin test');
 
   const downloadPcl = async () => {
     const out = new FileOutput();
-    if (await run(out, true)) {
+    if (await run(out, true, passes, jobName)) {
       const url = URL.createObjectURL(out.toBlob());
       const a = document.createElement('a');
       a.href = url;
@@ -212,6 +217,7 @@ export default function App() {
           busy={busy}
           onConnect={connect}
           onDisconnect={disconnect}
+          onTestPage={printTestPage}
         />
         {printerError && <p className="banner error">{printerError}</p>}
       </header>
@@ -284,7 +290,7 @@ export default function App() {
         )}
       </main>
 
-      {sheets.length > 0 && (
+      {(sheets.length > 0 || job.phase !== 'idle') && (
         <footer className="action-bar">
           <JobStatus job={job} onCancel={() => abortRef.current?.abort()} />
           {job.phase === 'flip' ? (
@@ -294,7 +300,7 @@ export default function App() {
               <button type="button" className="link" onClick={downloadPcl} disabled={!canPrint}>
                 Save printer file
               </button>
-              <button type="button" className="primary" onClick={print} disabled={!canPrint || !printer}>
+              <button type="button" className="primary" onClick={() => void print()} disabled={!canPrint || !printer}>
                 {printer ? `Print ${sheetCount} sheet${sheetCount === 1 ? '' : 's'}` : 'Connect a printer to print'}
               </button>
             </div>

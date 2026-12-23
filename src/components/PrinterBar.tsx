@@ -7,9 +7,10 @@ interface Props {
   busy: boolean;
   onConnect: () => void;
   onDisconnect: () => void;
+  onTestPage: () => void;
 }
 
-export function PrinterBar({ supported, printer, model, busy, onConnect, onDisconnect }: Props) {
+export function PrinterBar({ supported, printer, model, busy, onConnect, onDisconnect, onTestPage }: Props) {
   if (!supported) {
     return (
       <div className="banner warn" role="alert">
@@ -36,6 +37,9 @@ export function PrinterBar({ supported, printer, model, busy, onConnect, onDisco
         {model || printer.name}
         {!printer.isKnownModel && <span className="muted"> (untested model)</span>}
       </span>
+      <button type="button" className="small" onClick={onTestPage} disabled={busy}>
+        Test page
+      </button>
       <button type="button" className="small" onClick={onDisconnect} disabled={busy}>
         Disconnect
       </button>
