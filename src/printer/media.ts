@@ -15,8 +15,15 @@ export interface PaperSize {
   photoSize: boolean;
 }
 
-/** Every size in the PPD has the same 8.4 pt (≈3 mm) unprintable margin on all sides. */
+/** Unprintable margin at the top, left and right: 8.4 pt (≈3 mm), as in HPLIP's PPD. */
 export const MARGIN_PT = 8.4;
+
+/**
+ * Unprintable margin at the bottom. HPLIP's PPD claims 3 mm, but the DeskJet
+ * 2331 stops printing about 14 mm from the bottom edge (measured with the test
+ * page; HP support also gives 12.7–14.5 mm for DeskJets). 14.5 mm ≈ 41.1 pt.
+ */
+export const BOTTOM_MARGIN_PT = (14.5 * 72) / 25.4;
 
 /** HPMechOffset from the PPD, in 1/1000 inch. */
 export const MECH_OFFSET = 117;
@@ -91,6 +98,6 @@ export function findQuality(id: string): Quality {
 export function printableArea(paper: PaperSize, dpi: number): { width: number; height: number } {
   return {
     width: Math.round(((paper.widthPt - 2 * MARGIN_PT) * dpi) / 72),
-    height: Math.round(((paper.heightPt - 2 * MARGIN_PT) * dpi) / 72),
+    height: Math.round(((paper.heightPt - MARGIN_PT - BOTTOM_MARGIN_PT) * dpi) / 72),
   };
 }

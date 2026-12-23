@@ -21,9 +21,11 @@ describe('layoutSheets', () => {
     const { width, height } = printableSize('A4');
     expect(sheet.landscape).toBe(false);
     const r = sheet.placements[0].rect;
-    expect(r.w).toBeCloseTo(width, 6);
+    expect(r.w).toBeLessThanOrEqual(width + 1e-9);
     expect(r.h).toBeLessThanOrEqual(height + 1e-9);
-    expect(r.x).toBeCloseTo(0, 6);
+    // One side touches the printable area; the page is centred both ways.
+    expect(Math.max(r.w / width, r.h / height)).toBeCloseTo(1, 6);
+    expect(r.x).toBeCloseTo((width - r.w) / 2, 6);
     expect(r.y).toBeCloseTo((height - r.h) / 2, 6);
   });
 

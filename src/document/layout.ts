@@ -8,7 +8,7 @@
  * printer actually feeds.
  */
 
-import { findPaper, MARGIN_PT } from '../printer/media';
+import { BOTTOM_MARGIN_PT, findPaper, MARGIN_PT } from '../printer/media';
 
 export interface Rect {
   x: number;
@@ -70,7 +70,7 @@ const CELL_GAP_PT = 6;
 
 export function printableSize(paperId: string): { width: number; height: number } {
   const paper = findPaper(paperId);
-  return { width: paper.widthPt - 2 * MARGIN_PT, height: paper.heightPt - 2 * MARGIN_PT };
+  return { width: paper.widthPt - 2 * MARGIN_PT, height: paper.heightPt - MARGIN_PT - BOTTOM_MARGIN_PT };
 }
 
 function grid(n: PagesPerSheet, landscape: boolean): [number, number] {

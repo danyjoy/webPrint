@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Sheet } from '../document/layout';
 import { renderSheet } from '../document/rasterize';
 import type { SourcePage } from '../document/sources';
-import { findPaper, MARGIN_PT } from '../printer/media';
+import { BOTTOM_MARGIN_PT, findPaper, MARGIN_PT } from '../printer/media';
 
 interface Props {
   sheets: Sheet<SourcePage>[];
@@ -32,7 +32,12 @@ export function Preview({ sheets, paperId, index, onIndexChange }: Props) {
     const scale = MAX_PREVIEW_PX / Math.max(paperW, paperH);
     const w = Math.round(paperW * scale);
     const h = Math.round(paperH * scale);
-    const margin = MARGIN_PT * scale;
+    // Margins as seen on the sheet. Landscape content is turned so the paper's
+    // bottom edge (the wide margin) is on the left.
+    const top = MARGIN_PT * scale;
+    const right = MARGIN_PT * scale;
+    const bottom = (sheet.landscape ? MARGIN_PT : BOTTOM_MARGIN_PT) * scale;
+    const left = (sheet.landscape ? BOTTOM_MARGIN_PT : MARGIN_PT) * scale;
 
     const job = queue.then(async () => {
       if (cancelled) return;
@@ -42,8 +47,8 @@ export function Preview({ sheets, paperId, index, onIndexChange }: Props) {
       const ctx = off.getContext('2d', { alpha: false })!;
       await renderSheet(ctx, sheet, {
         scale,
-        offsetX: -margin,
-        offsetY: -margin,
+        offsetX: -left,
+        offsetY: -top,
         width: w,
         height: h,
         physical: false,
@@ -51,10 +56,10 @@ export function Preview({ sheets, paperId, index, onIndexChange }: Props) {
       });
       // Shade the margins the printer cannot reach; anything there is cropped.
       ctx.fillStyle = 'rgba(120, 120, 140, 0.25)';
-      ctx.fillRect(0, 0, w, margin);
-      ctx.fillRect(0, h - margin, w, margin);
-      ctx.fillRect(0, margin, margin, h - 2 * margin);
-      ctx.fillRect(w - margin, margin, margin, h - 2 * margin);
+      ctx.fillRect(0, 0, w, top);
+      ctx.fillRect(0, h - bottom, w, bottom);
+      ctx.fillRect(0, top, left, h - top - bottom);
+      ctx.fillRect(w - right, top, right, h - top - bottom);
       if (cancelled) return;
       canvas.width = w;
       canvas.height = h;

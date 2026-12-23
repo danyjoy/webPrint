@@ -30,7 +30,10 @@ from HP's open-source HPLIP driver) and sends it with WebUSB.
 | Layout | Orientation (auto/portrait/landscape), scale (fit, fill, actual size, custom %), 1/2/4/6/9/16 pages per sheet, page order, page borders |
 | Paper and quality | Paper size (A4, Letter, Legal, A5, A6, B5, photo sizes, envelopes…), paper type, draft/normal/best quality, color/grayscale/black ink only |
 
-The shaded edge in the preview is the 3 mm the printer cannot print on.
+The shaded edges in the preview are where the printer cannot print: 3 mm at the
+top and sides, and 14.5 mm at the bottom (measured on a DeskJet 2331; HPLIP's
+driver data claims 3 mm, which cuts off the bottom). **Test page** in the
+printer bar prints edge rulers to check this on your printer.
 
 **Two-sided printing** is manual: the app prints the front sides, then asks
 you to turn the stack over and reload it. Try it with a 2-sheet document first.
