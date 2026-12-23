@@ -5,6 +5,8 @@ import type { DeviceSettings } from './print/printJob';
 
 export interface PrintSettings extends LayoutSettings, Omit<PlanSettings, 'paperId'>, DeviceSettings {
   pageRange: string;
+  /** Pages per sheet follows the per-paper-size table in the app preferences. */
+  labelMode: boolean;
 }
 
 export const DEFAULT_SETTINGS: PrintSettings = {
@@ -24,6 +26,7 @@ export const DEFAULT_SETTINGS: PrintSettings = {
   reverse: false,
   twoSided: false,
   reverseBackSides: false,
+  labelMode: false,
 };
 
 const STORAGE_KEY = 'deskjet-print-settings-v1';

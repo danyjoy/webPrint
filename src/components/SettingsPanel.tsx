@@ -2,12 +2,16 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { PagesPerSheet } from '../document/layout';
 import { COLOR_MODES, MEDIA_TYPES, PAPER_SIZES, QUALITIES, findPaper } from '../printer/media';
 import type { PrintSettings } from '../settings';
+import { PAGES_PER_SHEET_OPTIONS } from '../prefs';
 
 interface Props {
   settings: PrintSettings;
   pageCount: number;
   rangeError: string | null;
+  /** Pages per sheet actually used (label mode may override the setting). */
+  pagesPerSheet: number;
   onChange: (patch: Partial<PrintSettings>) => void;
+  onOpenPrefs: () => void;
 }
 
 function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
@@ -75,7 +79,7 @@ function NumberInput({
   );
 }
 
-export function SettingsPanel({ settings: s, pageCount, rangeError, onChange }: Props) {
+export function SettingsPanel({ settings: s, pageCount, rangeError, pagesPerSheet, onChange, onOpenPrefs }: Props) {
   const paper = findPaper(s.paperId);
   return (
     <div className="settings">
@@ -117,6 +121,7 @@ export function SettingsPanel({ settings: s, pageCount, rangeError, onChange }: 
 
       <fieldset>
         <legend>Layout</legend>
+        <Check label="Label mode" checked={s.labelMode} onChange={(labelMode) => onChange({ labelMode })} />
         <Field label="Orientation">
           <select value={s.orientation} onChange={(e) => onChange({ orientation: e.target.value as PrintSettings['orientation'] })}>
             <option value="auto">Auto</option>
@@ -143,19 +148,32 @@ export function SettingsPanel({ settings: s, pageCount, rangeError, onChange }: 
             />
           </Field>
         )}
-        <Field label="Pages per sheet">
+        <Field
+          label="Pages per sheet"
+          hint={
+            s.labelMode && (
+              <>
+                Set by label mode for {paper.id}.{' '}
+                <button type="button" className="link inline" onClick={onOpenPrefs}>
+                  Change in Settings
+                </button>
+              </>
+            )
+          }
+        >
           <select
-            value={s.pagesPerSheet}
+            value={pagesPerSheet}
+            disabled={s.labelMode}
             onChange={(e) => onChange({ pagesPerSheet: Number(e.target.value) as PagesPerSheet })}
           >
-            {[1, 2, 4, 6, 9, 16].map((n) => (
+            {PAGES_PER_SHEET_OPTIONS.map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
             ))}
           </select>
         </Field>
-        {s.pagesPerSheet > 1 && (
+        {pagesPerSheet > 1 && (
           <>
             <Field label="Page order">
               <select value={s.pageOrder} onChange={(e) => onChange({ pageOrder: e.target.value as PrintSettings['pageOrder'] })}>
