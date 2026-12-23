@@ -1,0 +1,174 @@
+import type { ReactNode } from 'react';
+import type { PagesPerSheet } from '../document/layout';
+import { COLOR_MODES, MEDIA_TYPES, PAPER_SIZES, QUALITIES, findPaper } from '../printer/media';
+import type { PrintSettings } from '../settings';
+
+interface Props {
+  settings: PrintSettings;
+  pageCount: number;
+  rangeError: string | null;
+  onChange: (patch: Partial<PrintSettings>) => void;
+}
+
+function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      {children}
+      {hint && <span className="field-hint">{hint}</span>}
+    </label>
+  );
+}
+
+function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="check">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+export function SettingsPanel({ settings: s, pageCount, rangeError, onChange }: Props) {
+  const paper = findPaper(s.paperId);
+  return (
+    <div className="settings">
+      <fieldset>
+        <legend>Pages</legend>
+        <Field
+          label="Page range"
+          hint={rangeError ? <span className="error-text">{rangeError}</span> : `All ${pageCount} pages if empty. Example: 1-3, 5, 8-`}
+        >
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder="All pages"
+            value={s.pageRange}
+            onChange={(e) => onChange({ pageRange: e.target.value })}
+            aria-invalid={rangeError ? true : undefined}
+          />
+        </Field>
+        <div className="row">
+          <Field label="Copies">
+            <input
+              type="number"
+              min={1}
+              max={99}
+              value={s.copies}
+              onChange={(e) => onChange({ copies: Number(e.target.value) })}
+            />
+          </Field>
+          <Check label="Collate" checked={s.collate} onChange={(collate) => onChange({ collate })} />
+        </div>
+        <Check label="Reverse page order" checked={s.reverse} onChange={(reverse) => onChange({ reverse })} />
+        <Check
+          label="Two-sided (manual flip)"
+          checked={s.twoSided}
+          onChange={(twoSided) => onChange({ twoSided })}
+        />
+        {s.twoSided && (
+          <Check
+            label="Print back sides in reverse order"
+            checked={s.reverseBackSides}
+            onChange={(reverseBackSides) => onChange({ reverseBackSides })}
+          />
+        )}
+      </fieldset>
+
+      <fieldset>
+        <legend>Layout</legend>
+        <Field label="Orientation">
+          <select value={s.orientation} onChange={(e) => onChange({ orientation: e.target.value as PrintSettings['orientation'] })}>
+            <option value="auto">Auto</option>
+            <option value="portrait">Portrait</option>
+            <option value="landscape">Landscape</option>
+          </select>
+        </Field>
+        <Field label="Scale">
+          <select value={s.scaleMode} onChange={(e) => onChange({ scaleMode: e.target.value as PrintSettings['scaleMode'] })}>
+            <option value="fit">Fit to page</option>
+            <option value="fill">Fill page (may crop)</option>
+            <option value="actual">Actual size</option>
+            <option value="custom">Custom %</option>
+          </select>
+        </Field>
+        {s.scaleMode === 'custom' && (
+          <Field label="Scale (% of actual size)">
+            <input
+              type="number"
+              min={10}
+              max={400}
+              step={5}
+              value={s.customScale}
+              onChange={(e) => onChange({ customScale: Number(e.target.value) })}
+            />
+          </Field>
+        )}
+        <Field label="Pages per sheet">
+          <select
+            value={s.pagesPerSheet}
+            onChange={(e) => onChange({ pagesPerSheet: Number(e.target.value) as PagesPerSheet })}
+          >
+            {[1, 2, 4, 6, 9, 16].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {s.pagesPerSheet > 1 && (
+          <>
+            <Field label="Page order">
+              <select value={s.pageOrder} onChange={(e) => onChange({ pageOrder: e.target.value as PrintSettings['pageOrder'] })}>
+                <option value="across">Left to right, then down</option>
+                <option value="down">Top to bottom, then across</option>
+              </select>
+            </Field>
+            <Check label="Draw page borders" checked={s.pageBorders} onChange={(pageBorders) => onChange({ pageBorders })} />
+          </>
+        )}
+      </fieldset>
+
+      <fieldset>
+        <legend>Paper and quality</legend>
+        <Field label="Paper size">
+          <select value={s.paperId} onChange={(e) => onChange({ paperId: e.target.value })}>
+            {PAPER_SIZES.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Paper type">
+          <select value={s.mediaId} onChange={(e) => onChange({ mediaId: e.target.value })}>
+            {MEDIA_TYPES.map((m) => (
+              <option key={m.id} value={m.id} disabled={m.photoOnly && !paper.photoSize}>
+                {m.label}
+                {m.photoOnly && !paper.photoSize ? ' (photo sizes only)' : ''}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Quality">
+          <select value={s.qualityId} onChange={(e) => onChange({ qualityId: e.target.value })}>
+            {QUALITIES.map((q) => (
+              <option key={q.id} value={q.id} disabled={q.plainOnly && s.mediaId !== 'Plain'}>
+                {q.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Color">
+          <select value={s.colorMode} onChange={(e) => onChange({ colorMode: e.target.value as PrintSettings['colorMode'] })}>
+            {COLOR_MODES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </fieldset>
+    </div>
+  );
+}
