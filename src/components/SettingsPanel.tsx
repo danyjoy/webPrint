@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { PagesPerSheet } from '../document/layout';
 import { COLOR_MODES, MEDIA_TYPES, PAPER_SIZES, QUALITIES, findPaper } from '../printer/media';
 import type { PrintSettings } from '../settings';
@@ -29,6 +29,52 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
   );
 }
 
+/**
+ * Number box that lets the user clear it or type freely. Valid values are
+ * applied as you type; out-of-range or empty input is corrected on blur.
+ */
+function NumberInput({
+  value,
+  min,
+  max,
+  step,
+  onChange,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (v: number) => void;
+}) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const parse = (t: string) => {
+    const n = Number(t);
+    return t.trim() !== '' && Number.isFinite(n) && n >= min && n <= max ? n : null;
+  };
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      step={step}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = parse(e.target.value);
+        if (n !== null && n !== value) onChange(n);
+      }}
+      onBlur={() => {
+        const n = Number(text);
+        const fixed = text.trim() === '' || !Number.isFinite(n) ? value : Math.min(max, Math.max(min, n));
+        if (fixed !== value) onChange(fixed);
+        setText(String(fixed));
+      }}
+    />
+  );
+}
+
 export function SettingsPanel({ settings: s, pageCount, rangeError, onChange }: Props) {
   const paper = findPaper(s.paperId);
   return (
@@ -50,13 +96,7 @@ export function SettingsPanel({ settings: s, pageCount, rangeError, onChange }: 
         </Field>
         <div className="row">
           <Field label="Copies">
-            <input
-              type="number"
-              min={1}
-              max={99}
-              value={s.copies}
-              onChange={(e) => onChange({ copies: Number(e.target.value) })}
-            />
+            <NumberInput value={s.copies} min={1} max={99} onChange={(copies) => onChange({ copies })} />
           </Field>
           <Check label="Collate" checked={s.collate} onChange={(collate) => onChange({ collate })} />
         </div>
@@ -94,13 +134,12 @@ export function SettingsPanel({ settings: s, pageCount, rangeError, onChange }: 
         </Field>
         {s.scaleMode === 'custom' && (
           <Field label="Scale (% of actual size)">
-            <input
-              type="number"
+            <NumberInput
+              value={s.customScale}
               min={10}
               max={400}
               step={5}
-              value={s.customScale}
-              onChange={(e) => onChange({ customScale: Number(e.target.value) })}
+              onChange={(customScale) => onChange({ customScale })}
             />
           </Field>
         )}
