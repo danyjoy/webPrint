@@ -3,6 +3,7 @@
  * distance from that edge, so the user can see exactly where printing stops.
  */
 import { findPaper, MARGIN_PT } from '../printer/media';
+import { printableSize } from './layout';
 import type { Sheet } from './layout';
 import type { SourcePage } from './sources';
 
@@ -96,8 +97,7 @@ export function testPageSheet(paperId: string): Sheet<SourcePage> {
   };
 
   // Place the page at paper coordinates: the printable area starts MARGIN_PT in.
-  const width = W - 2 * MARGIN_PT;
-  const height = H - 2 * MARGIN_PT;
+  const { width, height } = printableSize(paper.id);
   return {
     landscape: false,
     width,

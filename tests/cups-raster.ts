@@ -3,7 +3,7 @@
  * the same pages to HPLIP's hpcups filter for comparison tests.
  */
 import type { PaperSize } from '../src/printer/media';
-import { MARGIN_PT, printableArea } from '../src/printer/media';
+import { BOTTOM_MARGIN_PT, MARGIN_PT, printableArea } from '../src/printer/media';
 
 export interface RasterPage {
   paper: PaperSize;
@@ -32,7 +32,7 @@ export function cupsRaster(pages: RasterPage[]): Buffer {
     u32(276, p.dpi);
     u32(280, p.dpi);
     const left = MARGIN_PT;
-    const bottom = MARGIN_PT;
+    const bottom = BOTTOM_MARGIN_PT;
     const right = p.paper.widthPt - MARGIN_PT;
     const top = p.paper.heightPt - MARGIN_PT;
     u32(284, Math.trunc(left));
