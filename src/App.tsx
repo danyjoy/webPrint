@@ -248,7 +248,7 @@ export default function App() {
     <div className="app">
       <header>
         <div className="title-row">
-          <h1>DeskJet USB Print</h1>
+          <h1>DeskJet Print</h1>
           <button type="button" className="icon" onClick={() => setPrefsOpen(true)} aria-label="Settings" title="Settings">
             ⚙
           </button>
