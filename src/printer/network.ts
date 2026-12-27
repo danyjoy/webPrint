@@ -11,7 +11,10 @@ import type { Output } from '../print/printJob';
 export interface NetworkPrinter {
   name: string;
   description: string;
-  state: 'idle' | 'printing' | 'stopped' | 'unknown';
+  /** 'offline': a USB printer that is switched off or unplugged (jobs wait in the queue). */
+  state: 'idle' | 'printing' | 'stopped' | 'offline' | 'unknown';
+  /** Whether the server sees the printer on USB; null when it can't tell. */
+  connected?: boolean | null;
   accepting: boolean;
   queued: number;
   message: string;

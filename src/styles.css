@@ -468,3 +468,8 @@ dialog.prefs::backdrop {
   display: block;
   font-size: 0.8em;
 }
+
+/* Network printer that can't print right now (switched off, paused, rejecting jobs) */
+.dot.down {
+  background: #d93025;
+}
