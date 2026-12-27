@@ -3,3 +3,6 @@ dist
 *.tsbuildinfo
 .DS_Store
 *.pcl
+# self-hosting: local settings and CUPS state
+docker/.env
+docker/cups-config/
