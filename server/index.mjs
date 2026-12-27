@@ -13,7 +13,8 @@
 //   STATIC_DIR      built app to serve (default: ../dist next to this file)
 //
 // API (used by the app when it finds it; see src/printer/network.ts):
-//   GET  /api/printer       -> { name, description, state, accepting, queued, message }
+//   GET  /api/printer       -> { name, description, state, connected, accepting, queued, message }
+//   GET  /api/health        -> 200 when the printer can print now, 503 otherwise
 //   POST /api/jobs?title=…  body = raw printer data (PCL) -> { id }
 import { spawn } from 'node:child_process';
 import { createReadStream, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -190,6 +191,13 @@ createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
     if (url.pathname === '/api/printer' && req.method === 'GET') return sendJson(res, 200, await printerStatus());
+    // For uptime/status monitors (e.g. a Homepage siteMonitor): 200 when the
+    // printer can print right now, 503 when it is off, paused or rejecting jobs.
+    if (url.pathname === '/api/health' && req.method === 'GET') {
+      const p = await printerStatus();
+      const ok = p.accepting && (p.state === 'idle' || p.state === 'printing');
+      return sendJson(res, ok ? 200 : 503, { ok, state: p.state, message: p.message });
+    }
     if (url.pathname === '/api/jobs' && req.method === 'POST') return await submitJob(req, res, url);
     if (url.pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'Not found' });
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'Method not allowed' });

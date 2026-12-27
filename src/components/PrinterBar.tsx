@@ -26,7 +26,7 @@ export function PrinterBar({ supported, printer, network, model, busy, onConnect
     const queue = network.queued ? ` · ${network.queued} job${network.queued === 1 ? '' : 's'} waiting` : '';
     return (
       <div className="printer-bar">
-        <span className={`dot ${ok ? 'on' : 'off'}`} aria-hidden />
+        <span className={`dot ${ok ? 'on' : 'down'}`} aria-hidden />
         <span className="printer-name">
           {network.description}
           <span className="muted">
