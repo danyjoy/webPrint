@@ -66,6 +66,44 @@ loads `http://localhost:5173`, which counts as a secure origin.
    `.github/workflows/deploy.yml`. The app uses relative paths, so it works
    under any repository name.
 
+## Self-hosting: wireless printing through CUPS
+
+If the printer is plugged into a small Linux server (a Raspberry Pi, a mini
+PC, ...), run CUPS and this app there. Then:
+
+- **Every phone and laptop on the network can print with its built-in printing**
+  (Android's default print service, AirPrint on iPhone/iPad/Mac, Windows and
+  Linux), because CUPS announces the printer with mDNS and converts jobs with
+  HP's hpcups driver.
+- **The app works from any browser, including iPhone Safari and Firefox,** at
+  `http://<server>:8090`. It finds the server's printer on its own, shows its
+  status, and sends jobs to the CUPS queue instead of over USB. Layout, label
+  mode and two-sided options work the same.
+
+```sh
+cp docker/.env.example docker/.env     # set a CUPS admin password, paper size…
+docker compose -f docker/compose.yaml --env-file docker/.env up -d
+```
+
+On first start the CUPS container adds the first USB printer it finds as a
+shared queue (`PRINTER_URI` / `PRINTER_DRIVER` in `.env` override this). Queue
+settings are kept in `docker/cups-config/`. The CUPS web interface is at
+`http://<server>:631`; its admin pages ask for the login from `.env`.
+
+Requirements: Docker on Linux with the printer on USB, and `avahi-daemon`
+running on the host for discovery (`apt install avahi-daemon` on
+Debian/Ubuntu). Both containers can be updated by pulling new images.
+
+Images are built by `.github/workflows/docker.yml` for amd64 and arm64:
+`ghcr.io/<owner>/webprint` (app + print API, `server/index.mjs`) and
+`ghcr.io/<owner>/webprint-cups` (CUPS, `docker/cups/`). In a fork, point
+`WEBPRINT_IMAGE` / `CUPS_IMAGE` in `.env` at your own images, and make the
+packages public under your GitHub profile → Packages if others should pull them.
+
+The print API only forwards finished printer data to CUPS (`lp -o raw`), so it
+is meant for a trusted home or office network. Don't expose it to the internet
+without putting a login in front of it.
+
 ## Limitations
 
 - Tested against HPLIP's output, not yet on a physical printer.
@@ -73,18 +111,21 @@ loads `http://localhost:5173`, which counts as a secure origin.
   are too large for phone browsers to render.
 - No ink levels, scanning or printer maintenance.
 - Word, Excel and other document formats must be exported to PDF first.
-- Wireless printing is not supported.
+- Wireless printing needs the self-hosted server above.
 
 ## Project layout
 
 ```
 src/printer/   media.ts (sizes, qualities), mode10.ts (compression),
-               pcl3gui2.ts (job/page encoding), usb.ts (WebUSB)
+               pcl3gui2.ts (job/page encoding), usb.ts (WebUSB),
+               network.ts (print through a webPrint server)
 src/document/  sources.ts (PDF/image loading), layout.ts (sheets, n-up),
                jobPlan.ts (ranges, copies, two-sided), rasterize.ts
 src/print/     printJob.ts (render → encode → send, in bands)
 src/components UI
 tests/         unit tests, HPLIP reference fixture, PCL decoder
+server/        index.mjs: serves the app and forwards jobs to CUPS
+docker/        compose.yaml, .env.example, cups/ (CUPS image)
 ```
 
 See `THIRD_PARTY_NOTICES.md` for HPLIP and pdf.js licenses.

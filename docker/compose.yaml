@@ -1,0 +1,51 @@
+# Network print server for a USB printer: CUPS + the webPrint app.
+#
+#   cp docker/.env.example docker/.env   # then edit it
+#   docker compose -f docker/compose.yaml --env-file docker/.env up -d
+#
+# What you get:
+#   - The printer shared on your network. Android, iPhone/iPad, macOS, Windows
+#     and Linux find it on their own (it is announced with mDNS/AirPrint).
+#   - The webPrint app at http://<server>:${WEBPRINT_PORT:-8090}, which prints
+#     through the same CUPS queue (handy for PDFs and images with its layout
+#     options).
+#   - CUPS's own web interface at http://<server>:631 for queue management.
+#
+# Needs a Linux host with the printer plugged in by USB, and avahi-daemon
+# running on the host (for discovery; on Debian/Ubuntu: apt install avahi-daemon).
+services:
+  cups:
+    image: ${CUPS_IMAGE:-ghcr.io/danyjoy/webprint-cups:latest}
+    container_name: cups
+    restart: unless-stopped
+    # Host network: mDNS announcements and IPP (port 631) on the LAN.
+    network_mode: host
+    environment:
+      CUPS_ADMIN_USER: ${CUPS_ADMIN_USER:-}
+      CUPS_ADMIN_PASSWORD: ${CUPS_ADMIN_PASSWORD:-}
+      PRINTER_NAME: ${PRINTER_NAME:-}
+      PRINTER_URI: ${PRINTER_URI:-}
+      PRINTER_DRIVER: ${PRINTER_DRIVER:-}
+      PRINTER_LOCATION: ${PRINTER_LOCATION:-}
+      PAPER_SIZE: ${PAPER_SIZE:-A4}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ./cups-config:/etc/cups          # printer queues and settings
+      - /dev/bus/usb:/dev/bus/usb        # the USB printer (also after replugging)
+      - /run/dbus:/run/dbus:ro           # host avahi-daemon, for mDNS/AirPrint
+    device_cgroup_rules:
+      - "c 189:* rmw"                    # USB devices
+
+  webprint:
+    image: ${WEBPRINT_IMAGE:-ghcr.io/danyjoy/webprint:latest}
+    container_name: webprint
+    restart: unless-stopped
+    depends_on:
+      - cups
+    ports:
+      - "${WEBPRINT_PORT:-8090}:8080"
+    environment:
+      CUPS_SERVER: host.docker.internal:631
+      CUPS_PRINTER: ${PRINTER_NAME:-}
+    extra_hosts:
+      - host.docker.internal:host-gateway

@@ -7,6 +7,7 @@ import { parsePageRange, planPasses, type Pass } from './document/jobPlan';
 import { layoutSheets } from './document/layout';
 import { loadFile, type SourceDocument, type SourcePage } from './document/sources';
 import { testPageSheet } from './document/testPage';
+import { fetchNetworkPrinter, NetworkOutput, type NetworkPrinter } from './printer/network';
 import { errorMessage, isWebUsbSupported, UsbPrinter } from './printer/usb';
 import { FileOutput, printPass, type Output, type Progress } from './print/printJob';
 import { labelPagesPerSheet, loadPrefs, savePrefs, type AppPrefs } from './prefs';
@@ -34,6 +35,7 @@ export default function App() {
   const [printer, setPrinter] = useState<UsbPrinter | null>(null);
   const [model, setModel] = useState<string | null>(null);
   const [printerError, setPrinterError] = useState<string | null>(null);
+  const [network, setNetwork] = useState<NetworkPrinter | null>(null);
   const [job, setJob] = useState<JobState>({ phase: 'idle' });
   const abortRef = useRef<AbortController | null>(null);
   const flipRef = useRef<((go: boolean) => void) | null>(null);
@@ -55,6 +57,22 @@ export default function App() {
   const update = useCallback((patch: Partial<PrintSettings>) => {
     setSettings((s) => normalize({ ...s, ...patch }));
   }, []);
+
+  // ---- network printer (when the app is served by a webPrint server) ----
+  const refreshNetwork = useCallback(async () => {
+    const p = await fetchNetworkPrinter();
+    setNetwork(p);
+    return p;
+  }, []);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    void refreshNetwork().then((p) => {
+      // Only keep polling the status when a print server answered.
+      if (p) timer = setInterval(() => void refreshNetwork(), 15_000);
+    });
+    return () => clearInterval(timer);
+  }, [refreshNetwork]);
 
   // ---- printer connection ----
   const printerRef = useRef<UsbPrinter | null>(null);
@@ -181,7 +199,9 @@ export default function App() {
       return true;
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') {
-        if (!toFile) await printer?.sendCancel().catch(() => undefined);
+        // USB only: tell the printer to drop the partial job. A network job is
+        // only uploaded once a pass is complete, so there is nothing to cancel.
+        if (!toFile && !network) await printer?.sendCancel().catch(() => undefined);
         setJob({ phase: 'done', message: 'Printing cancelled.' });
       } else if (e instanceof DOMException && e.name === 'NotFoundError') {
         setJob({ phase: 'error', message: 'The printer was disconnected. Reconnect it and print again.' });
@@ -195,6 +215,12 @@ export default function App() {
   };
 
   const print = async (jobPasses = passes, name = jobName) => {
+    if (network) {
+      const title = (i: number) => (jobPasses.length > 1 ? `${name} (part ${i + 1} of ${jobPasses.length})` : name);
+      await run(new NetworkOutput(title), false, jobPasses, name);
+      void refreshNetwork();
+      return;
+    }
     if (!printer) return;
     const status = await printer.portStatus();
     if (status?.paperEmpty && !confirm('The printer reports it is out of paper. Load paper, then press OK to print anyway.')) return;
@@ -230,6 +256,7 @@ export default function App() {
         <PrinterBar
           supported={supported}
           printer={printer}
+          network={network}
           model={model}
           busy={busy}
           onConnect={connect}
@@ -326,8 +353,8 @@ export default function App() {
               <button type="button" className="link" onClick={downloadPcl} disabled={!canPrint}>
                 Save printer file
               </button>
-              <button type="button" className="primary" onClick={() => void print()} disabled={!canPrint || !printer}>
-                {printer ? `Print ${sheetCount} sheet${sheetCount === 1 ? '' : 's'}` : 'Connect a printer to print'}
+              <button type="button" className="primary" onClick={() => void print()} disabled={!canPrint || !(printer || network)}>
+                {printer || network ? `Print ${sheetCount} sheet${sheetCount === 1 ? '' : 's'}` : 'Connect a printer to print'}
               </button>
             </div>
           )}

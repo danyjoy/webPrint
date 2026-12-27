@@ -4,9 +4,11 @@ import type { SourcePage } from '../document/sources';
 import { COLOR_MODES, findMedia, findPaper, findQuality, printableArea, type ColorMode } from '../printer/media';
 import { ByteSink, PageEncoder, writeJobEnd, writeJobStart, type PageSettings } from '../printer/pcl3gui2';
 
-/** Where the printer data goes: the USB printer, or a file for debugging. */
+/** Where the printer data goes: the USB printer, a network print server, or a file for debugging. */
 export interface Output {
   write(data: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<void>;
+  /** Called after each pass (one trip of paper) has been written in full. */
+  end?(): Promise<void>;
 }
 
 export interface DeviceSettings {
@@ -109,6 +111,7 @@ export async function printPass(
   writeJobEnd(sink);
   await flush(true);
   canvas.width = canvas.height = 0;
+  await output.end?.();
 }
 
 /** Collects output in memory so it can be downloaded as a .pcl file. */
