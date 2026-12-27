@@ -100,6 +100,10 @@ Images are built by `.github/workflows/docker.yml` for amd64 and arm64:
 `WEBPRINT_IMAGE` / `CUPS_IMAGE` in `.env` at your own images, and make the
 packages public under your GitHub profile → Packages if others should pull them.
 
+The status shown in the app (and at `/api/printer`) says **switched off** when a
+USB printer is not on the USB bus, even though CUPS itself still calls the queue
+"idle"; jobs sent meanwhile wait in the queue.
+
 The print API only forwards finished printer data to CUPS (`lp -o raw`), so it
 is meant for a trusted home or office network. Don't expose it to the internet
 without putting a login in front of it.

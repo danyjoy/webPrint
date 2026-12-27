@@ -16,12 +16,13 @@ const STATE_TEXT: Record<NetworkPrinter['state'], string> = {
   idle: 'ready',
   printing: 'printing',
   stopped: 'paused',
+  offline: 'switched off',
   unknown: 'status unknown',
 };
 
 export function PrinterBar({ supported, printer, network, model, busy, onConnect, onDisconnect, onTestPage }: Props) {
   if (network) {
-    const ok = network.accepting && network.state !== 'stopped';
+    const ok = network.accepting && network.state !== 'stopped' && network.state !== 'offline';
     const queue = network.queued ? ` · ${network.queued} job${network.queued === 1 ? '' : 's'} waiting` : '';
     return (
       <div className="printer-bar">
