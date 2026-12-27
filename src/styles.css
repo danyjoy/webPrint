@@ -463,3 +463,8 @@ dialog.prefs::backdrop {
   min-height: 40px;
   background: #fff;
 }
+
+.printer-message {
+  display: block;
+  font-size: 0.8em;
+}
