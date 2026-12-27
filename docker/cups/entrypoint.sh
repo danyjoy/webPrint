@@ -63,9 +63,13 @@ add_printer() {
     cupsaccept "$name"
 }
 
-if [ -z "$(lpstat -e 2>/dev/null)" ]; then
+# Installed queues only (lpstat -e would also list printers discovered on the
+# network, including this server's own announcement).
+installed_queues() { lpstat -v 2>/dev/null | sed -nE 's/^device for ([^:]+):.*/\1/p'; }
+
+if [ -z "$(installed_queues)" ]; then
     add_printer || echo "[cups] Add the printer later in the web interface: http://<this server>:631/admin"
 fi
-echo "[cups] Ready. Printers: $(lpstat -e 2>/dev/null | tr '\n' ' ')"
+echo "[cups] Ready. Printers: $(installed_queues | tr '\n' ' ')"
 
 wait "$CUPSD"
